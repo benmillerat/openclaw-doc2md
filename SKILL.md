@@ -1,7 +1,7 @@
 ---
 name: doc2md
 description: >
-  Convert documents to LLM-ready markdown. Trigger when Ben sends a file/document
+  Convert documents to LLM-ready markdown. Trigger when User sends a file/document
   attachment in Telegram (PDF, DOCX, XLSX, PPTX, HTML, images, etc.). Downloads the
   file, converts it using markitdown, and returns the .md file + a short preview.
   Use --llm flag for image-heavy PDFs or scanned documents.
@@ -60,7 +60,7 @@ OUTPUT_FILE="/tmp/$(basename '<file_path>' | sed 's/\.[^.]*$//').md"
 python3 /path/to/your/workspace/scripts/doc2md.py "<file_path>" > "$OUTPUT_FILE"
 ```
 
-### Step 4 — Send back to Ben
+### Step 4 — Send back to User
 
 1. **Send the .md file** as a document attachment (use `message` tool with `filePath`)
 2. **Send a short inline preview** — first ~500 chars as a text message:
@@ -94,16 +94,16 @@ rm -f "<original_temp_file>" "$OUTPUT_FILE"
 
 Use `--llm` flag automatically when:
 - File is a `.pdf` AND the initial conversion returns mostly empty output or very short text
-- Ben explicitly asks for better extraction ("it missed the tables", "the text looks garbled")
+- User explicitly asks for better extraction ("it missed the tables", "the text looks garbled")
 
 LLM mode uses the OpenClaw Codex subscription — it's not free but it's good for tricky documents.
 
 ## Example Interaction
 
 ```
-Ben: [sends "Q1_Report.pdf"]
+User: [sends "Q1_Report.pdf"]
 
-Tim: ✅ Converted: Q1_Report.pdf
+Agent: ✅ Converted: Q1_Report.pdf
      📄 Format: PDF (12 pages)
 
      ---
@@ -122,4 +122,4 @@ Tim: ✅ Converted: Q1_Report.pdf
 - The `.md` file is named after the original file (e.g. `report.pdf` → `report.md`)
 - Always send BOTH the file attachment AND the inline preview
 - Keep temp files in `/tmp/` and clean up after sending
-- If Ben sends multiple files in quick succession, process them sequentially
+- If User sends multiple files in quick succession, process them sequentially
