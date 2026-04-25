@@ -1,12 +1,12 @@
 ---
 name: doc2md
-description: Convert Telegram document attachments to clean Markdown using markitdown, then reply with a .md file and a short preview.
+description: Convert Telegram document attachments to clean Markdown using markitdown, defaulting to LLM-enhanced conversion, then reply with a .md file and a short, clean preview. Use when a user sends a supported document or media attachment and wants it converted to markdown.
 metadata: {"openclaw":{"requires":{"bins":["python3"]}}}
 ---
 
 # doc2md — Document to Markdown Converter
 
-Convert supported document attachments into clean, LLM-ready markdown. No command is needed; detect the incoming file and run the pipeline.
+Convert supported document attachments into clean, LLM-ready markdown. No command is needed; detect the incoming file and run the pipeline. This install defaults to LLM-enhanced conversion.
 
 ## Trigger
 
@@ -32,41 +32,57 @@ Use the Telegram attachment path provided in the message context. OpenClaw norma
 
 ### Step 2 — Convert with markitdown
 
+Use the skill-local virtualenv so dependencies stay isolated from system Python.
+
+Default command — LLM-enhanced conversion:
+
 ```bash
-python3 "{baseDir}/doc2md.py" "<file_path>" --output "<output_file>" --preview 500
+"{baseDir}/.venv/bin/python" "{baseDir}/doc2md.py" "<file_path>" --output "<output_file>" --preview 700
 ```
 
-Use automatic LLM retry only when the user has opted into LLM/API processing or the agent configuration explicitly allows it:
+Optional fallback if you explicitly want standard non-LLM conversion:
 
 ```bash
-python3 "{baseDir}/doc2md.py" "<file_path>" --auto-llm --output "<output_file>" --preview 500
+"{baseDir}/.venv/bin/python" "{baseDir}/doc2md.py" "<file_path>" --no-llm --output "<output_file>" --preview 700
+```
+
+Optional retry mode:
+
+```bash
+"{baseDir}/.venv/bin/python" "{baseDir}/doc2md.py" "<file_path>" --auto-llm --output "<output_file>" --preview 700
 ```
 
 **Get a preview only:**
 
 ```bash
-python3 "{baseDir}/doc2md.py" "<file_path>" --preview 500
+"{baseDir}/.venv/bin/python" "{baseDir}/doc2md.py" "<file_path>" --preview 700
 ```
 
 ### Step 3 — Save the output
 
 ```bash
 OUTPUT_FILE="/tmp/$(basename '<file_path>' | sed 's/\.[^.]*$//').md"
-PREVIEW="$(python3 "{baseDir}/doc2md.py" "<file_path>" --output "$OUTPUT_FILE" --preview 500)"
+PREVIEW="$("{baseDir}/.venv/bin/python" "{baseDir}/doc2md.py" "<file_path>" --output "$OUTPUT_FILE" --preview 700)"
 ```
 
 ### Step 4 — Send back to User
 
 1. **Send the .md file** as a document attachment (use `message` tool with `filePath`)
-2. **Send a short inline preview** — first ~500 chars as a text message:
+2. **Send a short inline preview** as a text message
+3. Keep the preview clean and human-friendly:
+   - do **not** dump raw first characters blindly
+   - prefer the first meaningful section, heading, summary, or table of contents
+   - for PDFs, avoid leading copyright/legal boilerplate when possible
+   - if extraction still looks messy, say so briefly and offer a cleaned pass
+
+Recommended reply shape:
 
 ```
 ✅ Converted: <original_filename>
 📄 Format: <detected format>
 
----
-<first 500 chars of markdown>
-...
+Preview:
+<clean excerpt>
 ```
 
 ### Step 5 — Clean up
@@ -80,18 +96,20 @@ rm -f "$OUTPUT_FILE"
 | Situation | Response |
 |-----------|----------|
 | Unsupported format | "Sorry, I can't convert `.<ext>` files. Supported: PDF, Word, Excel, PowerPoint, HTML, images, and more." |
-| Conversion produces empty output | "The conversion produced an empty result — the file may be encrypted, corrupted, or purely image-based. Try sending with a note to use `--llm` mode." |
-| markitdown not installed | Ask the user to install dependencies: `python3 -m pip install markitdown` |
+| Conversion produces empty output | "The conversion produced an empty result — the file may be encrypted, corrupted, or purely image-based. I can retry with a different mode if needed." |
+| Dependencies missing | Recreate the skill venv and install requirements: `python3 -m venv "{baseDir}/.venv" && "{baseDir}/.venv/bin/pip" install -r "{baseDir}/requirements.txt"` |
+| PDF conversion fails with missing parser deps | Ensure `requirements.txt` includes `markitdown[pdf]`, then reinstall the venv requirements |
 | File too large (>50MB) | "That file is too large for conversion (>50MB). Try splitting it first." |
 | Generic failure | "Conversion failed: `<error message>`. Let me know if you want to try a different approach." |
 
-## LLM Mode — When to Use It
+## LLM Mode — Local Default
 
-Use `--llm` or `--auto-llm` only when:
-- The user explicitly asks for better extraction ("use LLM mode", "it missed the tables", "the text looks garbled")
-- The agent owner has configured this skill to allow LLM/API processing for attachments
+This install defaults to LLM-enhanced conversion.
 
-LLM mode may send document contents to the configured OpenAI-compatible provider and may incur cost. Keep it opt-in unless your deployment policy says otherwise.
+Notes:
+- Document contents may be sent to the configured OpenAI-compatible provider and may incur cost
+- Use `--no-llm` only when you explicitly want a local-only standard pass
+- Use `--auto-llm` when you want a cheap first pass before escalating
 
 ## Example Interaction
 
@@ -116,5 +134,8 @@ Agent: ✅ Converted: Q1_Report.pdf
 
 - The `.md` file is named after the original file (e.g. `report.pdf` → `report.md`)
 - Always send BOTH the file attachment AND the inline preview
+- Prefer one tidy reply, not a noisy multi-message back-and-forth, unless troubleshooting is needed
 - Write the converted `.md` file to a temporary path and clean it up after sending
+- Use the skill-local virtualenv at `{baseDir}/.venv/bin/python`
 - If User sends multiple files in quick succession, process them sequentially
+- For PDFs, expect possible front-matter noise; favor previews from meaningful content over legal boilerplate

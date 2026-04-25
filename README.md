@@ -10,9 +10,10 @@ Drop any file into your Telegram chat with your OpenClaw agent. The skill:
 
 1. Detects the incoming file attachment
 2. Converts it to clean markdown using [markitdown](https://github.com/microsoft/markitdown)
-3. Sends the `.md` file back as an attachment
-4. Shows a short inline preview in chat
-5. Cleans up temp files
+3. Cleans up common PDF artifacts like form-feed characters and repetitive boilerplate
+4. Sends the `.md` file back as an attachment
+5. Shows a cleaner inline preview in chat
+6. Cleans up temp files
 
 No command needed. Just send the file.
 
@@ -36,8 +37,9 @@ Full format quality guide in [`references/supported-formats.md`](references/supp
 
 For image-heavy PDFs, scanned documents, or image files, the skill can optionally use an OpenAI-compatible LLM to enhance extraction:
 
-- **Manual mode:** tell your agent "use LLM mode" or "it missed the tables"
-- **Auto-retry mode:** use `--auto-llm` after you have opted into API-based processing
+- **Default mode:** LLM-enhanced conversion is enabled by default in this install
+- **Standard-only mode:** use `--no-llm` when you want a local-only pass
+- **Auto-retry mode:** use `--auto-llm` when you want standard first, LLM second
 
 LLM mode may send document contents to the configured provider and may incur cost. It requires the `openai` package and an active API key in the environment.
 
@@ -45,16 +47,18 @@ LLM mode may send document contents to the configured provider and may incur cos
 
 ## Installation
 
-### 1. Install markitdown
+### 1. Install dependencies
 
 ```bash
-pip install markitdown
+pip install -r requirements.txt
 ```
 
-For LLM-enhanced mode (optional):
+For isolated installs, prefer a virtual environment:
 
 ```bash
-pip install markitdown openai
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 ### 2. Copy the skill folder into your workspace
@@ -99,8 +103,8 @@ For LLM mode, markitdown uses the configured OpenAI-compatible model to interpre
 ## Dependencies
 
 - Python 3.10+
-- `markitdown` (Microsoft, MIT license)
-- `openai` (optional, for LLM-enhanced conversion)
+- `markitdown[pdf]` (Microsoft, MIT license; includes PDF parser dependencies)
+- `openai` (for LLM-enhanced conversion)
 - OpenClaw
 
 ---

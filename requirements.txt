@@ -1,4 +1,2 @@
-markitdown
-
-# Optional: required only for --llm or --auto-llm.
+markitdown[pdf]
 openai
