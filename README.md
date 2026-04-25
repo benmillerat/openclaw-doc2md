@@ -1,4 +1,4 @@
-# openclaw-doc2md
+# 🦞 openclaw-doc2md
 
 An [OpenClaw](https://openclaw.ai) skill that converts documents to LLM-ready markdown — automatically triggered when you send any file attachment to your agent via Telegram.
 
