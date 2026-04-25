@@ -15,6 +15,16 @@ Drop any file into your Telegram chat with your OpenClaw agent. The skill:
 5. Shows a cleaner inline preview in chat
 6. Cleans up temp files
 
+The intended chat reply style is intentionally tight:
+
+```text
+✅ Converted: filename.pdf
+📄 Format: PDF → Markdown
+
+Preview:
+<first meaningful excerpt>
+```
+
 No command needed. Just send the file.
 
 ---

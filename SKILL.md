@@ -85,6 +85,28 @@ Preview:
 <clean excerpt>
 ```
 
+Reply style rules:
+- Send **one tidy text reply** plus the markdown file attachment
+- Keep the text reply to **3 short blocks max**: status line, format line, preview block
+- Do **not** include raw separators like `---` unless they add real clarity
+- Do **not** mention internal flags, parser libraries, or tool names unless troubleshooting
+- If the preview still looks noisy, say so plainly in one short sentence and still send the `.md` file
+- Prefer this exact structure:
+
+```text
+✅ Converted: <original_filename>
+📄 Format: <source type> → Markdown
+
+Preview:
+<clean excerpt>
+```
+
+If useful, add one brief note after the preview:
+
+```text
+Note: I skipped some PDF boilerplate at the start.
+```
+
 ### Step 5 — Clean up
 
 ```bash
