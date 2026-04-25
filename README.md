@@ -2,8 +2,6 @@
 
 An [OpenClaw](https://openclaw.ai) skill that converts documents to LLM-ready markdown — automatically triggered when you send any file attachment to your agent via Telegram.
 
-Built by [Ben](https://github.com/benmillerat) as part of a multi-agent personal AI system.
-
 ---
 
 ## What it does
@@ -11,7 +9,7 @@ Built by [Ben](https://github.com/benmillerat) as part of a multi-agent personal
 Drop any file into your Telegram chat with your OpenClaw agent. The skill:
 
 1. Detects the incoming file attachment
-2. Converts it to clean markdown using [markitdown](https://github.com/microsoft/markitdown) (Microsoft)
+2. Converts it to clean markdown using [markitdown](https://github.com/microsoft/markitdown)
 3. Sends the `.md` file back as an attachment
 4. Shows a short inline preview in chat
 5. Cleans up temp files
@@ -36,12 +34,12 @@ Full format quality guide in [`references/supported-formats.md`](references/supp
 
 ## LLM Mode
 
-For image-heavy PDFs, scanned documents, or image files, the skill can use an LLM (GPT-4o) to enhance extraction:
+For image-heavy PDFs, scanned documents, or image files, the skill can optionally use an OpenAI-compatible LLM to enhance extraction:
 
-- **Auto-triggered** if standard conversion returns empty output
-- **Manually triggered** by telling your agent "use LLM mode" or "it missed the tables"
+- **Manual mode:** tell your agent "use LLM mode" or "it missed the tables"
+- **Auto-retry mode:** use `--auto-llm` after you have opted into API-based processing
 
-Requires `openai` package and an active API key in your environment.
+LLM mode may send document contents to the configured provider and may incur cost. It requires the `openai` package and an active API key in the environment.
 
 ---
 
@@ -59,29 +57,18 @@ For LLM-enhanced mode (optional):
 pip install markitdown openai
 ```
 
-### 2. Copy skill files into your workspace
+### 2. Copy the skill folder into your workspace
 
 ```
 skills/
   doc2md/
     SKILL.md
+    doc2md.py
     references/
       supported-formats.md
-scripts/
-  doc2md.py
 ```
 
-### 3. Adjust paths in SKILL.md
-
-Update the hardcoded paths in `SKILL.md` to match your workspace:
-
-```bash
-# Change this (example path — replace with your actual path):
-python3 /path/to/your/workspace/scripts/doc2md.py
-
-# To your path:
-python3 /path/to/your/workspace/scripts/doc2md.py
-```
+The skill instructions use OpenClaw's `{baseDir}` placeholder, so no hardcoded local paths are required.
 
 ---
 
@@ -90,7 +77,7 @@ python3 /path/to/your/workspace/scripts/doc2md.py
 ```
 .
 ├── SKILL.md                        # Agent instructions and skill config
-├── doc2md.py                       # Conversion script (copy to scripts/)
+├── doc2md.py                       # Conversion script
 └── references/
     └── supported-formats.md        # Full format support reference
 ```
@@ -105,7 +92,7 @@ The skill uses [markitdown](https://github.com/microsoft/markitdown) — an MIT-
 Telegram file → temp download → markitdown → .md file → back to chat
 ```
 
-For LLM mode, markitdown uses OpenAI's GPT-4o Vision to interpret images, diagrams, and scanned pages.
+For LLM mode, markitdown uses the configured OpenAI-compatible model to interpret images, diagrams, and scanned pages.
 
 ---
 
@@ -114,13 +101,7 @@ For LLM mode, markitdown uses OpenAI's GPT-4o Vision to interpret images, diagra
 - Python 3.10+
 - `markitdown` (Microsoft, MIT license)
 - `openai` (optional, for LLM-enhanced conversion)
-- OpenClaw (tested on 2026.4.14)
-
----
-
-## Agent used in
-
-This skill is used by both the **Steve** (main agent) and **Tim** (librarian agent) in my OpenClaw multi-agent setup. Tim handles incoming document conversions as part of his knowledge ingestion workflow.
+- OpenClaw
 
 ---
 

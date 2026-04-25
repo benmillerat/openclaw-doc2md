@@ -1,15 +1,12 @@
 ---
 name: doc2md
-description: >
-  Convert documents to LLM-ready markdown. Trigger when User sends a file/document
-  attachment in Telegram (PDF, DOCX, XLSX, PPTX, HTML, images, etc.). Downloads the
-  file, converts it using markitdown, and returns the .md file + a short preview.
-  Use --llm flag for image-heavy PDFs or scanned documents.
+description: Convert Telegram document attachments to clean Markdown using markitdown, then reply with a .md file and a short preview.
+metadata: {"openclaw":{"requires":{"bins":["python3"]}}}
 ---
 
 # doc2md — Document to Markdown Converter
 
-Convert any document Ben sends into clean, LLM-ready markdown. No command needed — just detect the incoming file and run the pipeline.
+Convert supported document attachments into clean, LLM-ready markdown. No command is needed; detect the incoming file and run the pipeline.
 
 ## Trigger
 
@@ -27,37 +24,35 @@ Convert any document Ben sends into clean, LLM-ready markdown. No command needed
 
 ### Step 1 — Download the file
 
-Use the `exec` tool to download the Telegram file to a temp directory:
+Use the Telegram attachment path provided in the message context. OpenClaw normally downloads the file to a temporary path automatically.
 
 ```bash
-# The file path will be available from the message attachment
-# OpenClaw downloads Telegram files to a temp path automatically
-# Use the path provided in the message context
+# Use the attachment file path from the incoming message context.
 ```
-
-The file will be available at a temp path in the message context. Use that path directly.
 
 ### Step 2 — Convert with markitdown
 
 ```bash
-python3 /path/to/your/workspace/scripts/doc2md.py "<file_path>"
+python3 "{baseDir}/doc2md.py" "<file_path>" --output "<output_file>" --preview 500
 ```
 
-**For image-heavy PDFs or scanned documents** (lots of images, no selectable text):
+Use automatic LLM retry only when the user has opted into LLM/API processing or the agent configuration explicitly allows it:
+
 ```bash
-python3 /path/to/your/workspace/scripts/doc2md.py "<file_path>" --llm
+python3 "{baseDir}/doc2md.py" "<file_path>" --auto-llm --output "<output_file>" --preview 500
 ```
 
 **Get a preview only:**
+
 ```bash
-python3 /path/to/your/workspace/scripts/doc2md.py "<file_path>" --preview 500
+python3 "{baseDir}/doc2md.py" "<file_path>" --preview 500
 ```
 
 ### Step 3 — Save the output
 
 ```bash
 OUTPUT_FILE="/tmp/$(basename '<file_path>' | sed 's/\.[^.]*$//').md"
-python3 /path/to/your/workspace/scripts/doc2md.py "<file_path>" > "$OUTPUT_FILE"
+PREVIEW="$(python3 "{baseDir}/doc2md.py" "<file_path>" --output "$OUTPUT_FILE" --preview 500)"
 ```
 
 ### Step 4 — Send back to User
@@ -77,7 +72,7 @@ python3 /path/to/your/workspace/scripts/doc2md.py "<file_path>" > "$OUTPUT_FILE"
 ### Step 5 — Clean up
 
 ```bash
-rm -f "<original_temp_file>" "$OUTPUT_FILE"
+rm -f "$OUTPUT_FILE"
 ```
 
 ## Error Handling
@@ -86,17 +81,17 @@ rm -f "<original_temp_file>" "$OUTPUT_FILE"
 |-----------|----------|
 | Unsupported format | "Sorry, I can't convert `.<ext>` files. Supported: PDF, Word, Excel, PowerPoint, HTML, images, and more." |
 | Conversion produces empty output | "The conversion produced an empty result — the file may be encrypted, corrupted, or purely image-based. Try sending with a note to use `--llm` mode." |
-| markitdown not installed | Run: `pip install markitdown --break-system-packages` |
+| markitdown not installed | Ask the user to install dependencies: `python3 -m pip install markitdown` |
 | File too large (>50MB) | "That file is too large for conversion (>50MB). Try splitting it first." |
 | Generic failure | "Conversion failed: `<error message>`. Let me know if you want to try a different approach." |
 
 ## LLM Mode — When to Use It
 
-Use `--llm` flag automatically when:
-- File is a `.pdf` AND the initial conversion returns mostly empty output or very short text
-- User explicitly asks for better extraction ("it missed the tables", "the text looks garbled")
+Use `--llm` or `--auto-llm` only when:
+- The user explicitly asks for better extraction ("use LLM mode", "it missed the tables", "the text looks garbled")
+- The agent owner has configured this skill to allow LLM/API processing for attachments
 
-LLM mode uses the OpenClaw Codex subscription — it's not free but it's good for tricky documents.
+LLM mode may send document contents to the configured OpenAI-compatible provider and may incur cost. Keep it opt-in unless your deployment policy says otherwise.
 
 ## Example Interaction
 
@@ -121,5 +116,5 @@ Agent: ✅ Converted: Q1_Report.pdf
 
 - The `.md` file is named after the original file (e.g. `report.pdf` → `report.md`)
 - Always send BOTH the file attachment AND the inline preview
-- Keep temp files in `/tmp/` and clean up after sending
+- Write the converted `.md` file to a temporary path and clean it up after sending
 - If User sends multiple files in quick succession, process them sequentially

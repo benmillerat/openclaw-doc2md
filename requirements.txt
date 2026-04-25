@@ -1,0 +1,4 @@
+markitdown
+
+# Optional: required only for --llm or --auto-llm.
+openai
