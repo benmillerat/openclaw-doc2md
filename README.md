@@ -1,123 +1,61 @@
 # 🦞 openclaw-doc2md
 
-An [OpenClaw](https://openclaw.ai) skill that converts documents to LLM-ready markdown — automatically triggered when you send any file attachment to your agent via Telegram.
+An [OpenClaw](https://openclaw.ai) skill that converts Telegram attachments to Markdown using [MarkItDown](https://github.com/microsoft/markitdown). It returns the file and a short preview to the same chat.
 
----
-
-## What it does
-
-Drop any file into your Telegram chat with your OpenClaw agent. The skill:
-
-1. Detects the incoming file attachment
-2. Converts it to clean markdown using [markitdown](https://github.com/microsoft/markitdown)
-3. Cleans up common PDF artifacts like form-feed characters and repetitive boilerplate
-4. Sends the `.md` file back as an attachment
-5. Shows a cleaner inline preview in chat
-6. Cleans up temp files
-
-The intended chat reply style is intentionally tight:
+Office documents, EPUB, HTML, CSV, JSON and XML convert automatically and locally. **PDFs require a trusted source and an explicit request.** The skill skips untrusted PDFs. The command-line tool assumes the caller has already made this trust decision.
 
 ```text
-✅ Converted: filename.pdf
+✅ Converted: report.pdf
 📄 Format: PDF → Markdown
 
 Preview:
 <first meaningful excerpt>
 ```
 
-No command needed. Just send the file.
-
----
-
-## Supported Formats
-
-| Category | Formats |
-|----------|---------|
-| Documents | PDF, DOCX, DOC, PPTX, PPT, XLSX, XLS, EPUB |
-| Data | CSV, JSON, XML |
-| Web | HTML, HTM |
-| Images | JPG, PNG, GIF, WebP (LLM mode) |
-| Audio | WAV, MP3 (speech-to-text via LLM mode) |
-
-Full format quality guide in [`references/supported-formats.md`](references/supported-formats.md).
-
----
-
-## LLM Mode
-
-For image-heavy PDFs, scanned documents, or image files, the skill can optionally use an OpenAI-compatible LLM to enhance extraction:
-
-- **Default mode:** LLM-enhanced conversion is enabled by default in this install
-- **Standard-only mode:** use `--no-llm` when you want a local-only pass
-- **Auto-retry mode:** use `--auto-llm` when you want standard first, LLM second
-
-LLM mode may send document contents to the configured provider and may incur cost. It requires the `openai` package and an active API key in the environment.
-
----
+See the [format guide](references/supported-formats.md) for limitations and the [skill instructions](SKILL.md) for the Telegram workflow.
 
 ## Installation
 
-### 1. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-For isolated installs, prefer a virtual environment:
+Use Python 3.10–3.14 on Linux or macOS. Copy `SKILL.md`, `doc2md.py`, **`doc2md_worker.py`**, `requirements.txt` and `references/` into your workspace's `skills/doc2md/` directory. Run these commands there, including after an upgrade.
 
 ```bash
 python3 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
 ```
 
-### 2. Copy the skill folder into your workspace
+Keep both Python files together. OpenClaw uses the skill-local virtual environment. From a repository checkout, run `.venv/bin/python -m unittest -v` before changing parser versions. The PDF checks use internals of the versions pinned in `requirements.txt`.
 
-```
-skills/
-  doc2md/
-    SKILL.md
-    doc2md.py
-    references/
-      supported-formats.md
+## Local use
+
+```bash
+.venv/bin/python doc2md.py report.pdf --output report.md --preview 700
 ```
 
-The skill instructions use OpenClaw's `{baseDir}` placeholder, so no hardcoded local paths are required.
+The output path must be new. Without `--output`, the script prints Markdown to standard output. With `--preview`, it prints a bounded excerpt and keeps the full content in the output file. The Python entry point is `doc2md.convert(path)`.
 
----
+## Limits
 
-## File Structure
+| Scope | Default |
+| --- | --- |
+| Input / UTF-8 output | 50 MiB / 32 MiB |
+| Wall time | 30 seconds per file, including startup and retries |
+| Linux worker | 1 GiB hard address-space limit or the existing lower limit |
+| macOS worker | Stop above 1 GiB resident memory, sampled every 50 ms |
+| PDF filter parameters | 65,536 columns, 32 colors, 16 bits per component |
+| PDF cross-reference stream | 100,000 object slots and 100,000 total entries per stream |
 
-```
-.
-├── SKILL.md                        # Agent instructions and skill config
-├── doc2md.py                       # Conversion script
-└── references/
-    └── supported-formats.md        # Full format support reference
-```
+A cross-reference index tells the reader where PDF objects are stored. The worker refuses to scan the entire index to recover a missing or empty page tree. Some large or damaged files that used to convert may now be rejected.
 
----
+These limits apply per conversion. The macOS monitor can miss brief peaks. Process limits do not isolate the filesystem or network, or cap all jobs together. Keep the bot restricted to trusted senders, enforce access in OpenClaw and process one file at a time. The skill instructions alone cannot enforce sender identity.
 
-## How it works
+## External services
 
-The skill uses [markitdown](https://github.com/microsoft/markitdown) — an MIT-licensed Microsoft library that converts 15+ document formats to markdown without requiring an API.
+Local mode (`--no-llm`) is the default. No API key is needed. Use the following options only with permission to send that file's content.
 
-```
-Telegram file → temp download → markitdown → .md file → back to chat
-```
-
-For LLM mode, markitdown uses the configured OpenAI-compatible model to interpret images, diagrams, and scanned pages.
-
----
-
-## Dependencies
-
-- Python 3.10+
-- `markitdown[pdf]` (Microsoft, MIT license; includes PDF parser dependencies)
-- `openai` (for LLM-enhanced conversion)
-- OpenClaw
-
----
+- `--llm` sends images or PowerPoint images to the configured OpenAI-compatible provider. Set `OPENAI_API_KEY` and optionally `--llm-model` (default `gpt-4o`). Charges may apply.
+- `--auto-llm` first tries local conversion, then requests descriptions for images or PowerPoint results under 200 characters. Neither option adds text recognition to scanned PDFs.
+- `--transcribe` sends WAV/MP3 audio to Google speech recognition. This requires optional dependencies, installed with `.venv/bin/python -m pip install 'markitdown[audio-transcription]==0.1.10'`. MP3 decoding also requires FFmpeg. Use a Python version compatible with the optional audio packages.
 
 ## License
 

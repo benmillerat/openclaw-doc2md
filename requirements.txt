@@ -1,2 +1,5 @@
-markitdown[pdf]
+# The PDF guards depend on these parser entry points. Run the tests on upgrades.
+markitdown[pdf,docx,pptx,xls,xlsx]==0.1.10
+pdfminer.six==20260107
+psutil>=6; sys_platform == "darwin"
 openai
