@@ -15,6 +15,7 @@ from pdfminer.pdftypes import PDFStream
 from pdfminer.psparser import LIT
 
 import doc2md
+import doc2md_job as job
 import doc2md_worker as worker
 
 
@@ -41,6 +42,70 @@ def text_pdf() -> bytes:
         b"stream\n%s\nendstream\nendobj\nstartxref\n%d\n%%%%EOF\n"
         % (len(entries), entries, offset)
     )
+
+
+class TelegramJobs(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.workspace = Path(workspace.name).resolve()
+        self.source = self.workspace / "input-Tim-Test---12345678-1234-1234-1234-123456789012.csv"
+        self.source.write_text("City,Country\nBerlin,Germany\n")
+
+    def stage(self):
+        result = subprocess.run(
+            [sys.executable, doc2md.__file__, "--telegram-job", "--preview", "8",
+             "--", str(self.source)], cwd=self.workspace, capture_output=True,
+            text=True, timeout=40, check=True,
+        )
+        file_line, receipt_line, label, preview = result.stdout.split("\n", 3)
+        self.assertEqual(label, "Preview:")
+        self.assertLessEqual(len(preview.rstrip()), 8)
+        return Path(file_line.removeprefix("File: ")), receipt_line.removeprefix("Receipt: ")
+
+    def test_finish_after_handoff_preserves_input_and_parallel_job(self):
+        first, receipt = self.stage()
+        second, other_receipt = self.stage()
+        self.assertEqual(first.name, "Tim-Test.md")
+        self.assertNotEqual(first.parent, second.parent)
+        self.assertIn("Berlin", first.read_text())
+        self.assertEqual(first.parent.stat().st_mode & 0o077, 0)
+        for token in (receipt, receipt, other_receipt):
+            self.assertTrue(second.is_file())
+            subprocess.run([sys.executable, job.__file__, "--finish", token],
+                           cwd=self.workspace, check=True, capture_output=True)
+            self.assertFalse(first.parent.exists())
+        self.assertFalse(second.parent.exists())
+        self.assertTrue(self.source.exists())
+
+    def test_interrupted_handoff_expires_only_its_own_file(self):
+        path, receipt = self.stage()
+        with patch.object(job, "job_root", return_value=path.parent.parent):
+            job.expire_job(receipt, lifetime=0)
+        self.assertFalse(path.parent.exists())
+        self.assertTrue(self.source.exists())
+
+    def test_cleanup_rejects_paths_and_leaves_other_files_alone(self):
+        path, receipt = self.stage()
+        with self.assertRaisesRegex(ValueError, "original workspace"):
+            job.finish_job(receipt)
+        extra = path.parent / "unrelated.md"
+        extra.write_text("keep")
+        with patch.object(job, "job_root", return_value=path.parent.parent):
+            with self.assertRaises(ValueError):
+                job.finish_job("../unrelated.md")
+            with self.assertRaises(OSError):
+                job.finish_job(receipt)
+        self.assertFalse(path.exists())
+        self.assertEqual(extra.read_text(), "keep")
+
+    def test_scheduling_failure_never_publishes_or_leaves_markdown(self):
+        root = self.workspace / "jobs"
+        with patch.object(job, "job_root", return_value=root), patch.object(
+            job.subprocess, "Popen", side_effect=OSError("cannot start expiry")
+        ), self.assertRaises(OSError):
+            job.stage_output(self.source, "test")
+        self.assertEqual(list(root.iterdir()), [])
 
 
 class PdfLimits(unittest.TestCase):

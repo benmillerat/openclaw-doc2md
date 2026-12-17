@@ -16,7 +16,7 @@ See the [format guide](references/supported-formats.md) for limitations and the 
 
 ## Installation
 
-Use Python 3.10–3.14 on Linux or macOS. Copy `SKILL.md`, `doc2md.py`, **`doc2md_worker.py`**, `requirements.txt` and `references/` into your workspace's `skills/doc2md/` directory. Run these commands there, including after an upgrade.
+Use Python 3.10–3.14 on Linux or macOS. Copy `SKILL.md`, `doc2md.py`, `doc2md_worker.py`, **`doc2md_job.py`**, `requirements.txt` and `references/` into your workspace's `skills/doc2md/` directory. Run these commands there, including after an upgrade.
 
 ```bash
 python3 -m venv .venv
@@ -24,7 +24,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip check
 ```
 
-Keep both Python files together. OpenClaw uses the skill-local virtual environment. From a repository checkout, run `.venv/bin/python -m unittest -v` before changing parser versions. The PDF checks use internals of the versions pinned in `requirements.txt`.
+Keep all three Python files together. OpenClaw uses the skill-local virtual environment. From a repository checkout, run `.venv/bin/python -m unittest -v` before changing parser versions. The PDF checks use internals of the versions pinned in `requirements.txt`.
 
 ## Local use
 
@@ -33,6 +33,12 @@ Keep both Python files together. OpenClaw uses the skill-local virtual environme
 ```
 
 The output path must be new. Without `--output`, the script prints Markdown to standard output. With `--preview`, it prints a bounded excerpt and keeps the full content in the output file. The Python entry point is `doc2md.convert(path)`.
+
+## Telegram file cleanup
+
+Run Telegram jobs from the agent workspace. `--telegram-job` creates a private directory under `.openclaw/tmp` and returns a file path, a one-job receipt and a preview. Once OpenClaw's message tool finishes, the skill calls `doc2md_job.py --finish RECEIPT` from the same directory before replying. This removes the staged Markdown and its empty directory, including after a failed send. Regular `--output` files, source documents and OpenClaw's own media cache are outside this cleanup.
+
+A separate Python process expires an unfinished handoff after five minutes. Send promptly. The fallback needs a host that allows the process to outlive the conversion command. A host shutdown or forced process termination can interrupt it.
 
 ## Limits
 

@@ -192,7 +192,13 @@ def main():
         description="Convert documents to LLM-ready markdown using markitdown"
     )
     parser.add_argument("file_path", help="Path to the document to convert")
-    parser.add_argument(
+    destination = parser.add_mutually_exclusive_group()
+    destination.add_argument(
+        "--telegram-job",
+        action="store_true",
+        help="Stage Markdown for Telegram in the current workspace for up to five minutes",
+    )
+    destination.add_argument(
         "--output",
         "-o",
         type=Path,
@@ -256,6 +262,14 @@ def main():
             max_bytes=args.max_bytes,
             transcribe=args.llm_mode == "audio",
         )
+        if args.telegram_job:
+            from doc2md_job import stage_output
+
+            path, receipt = stage_output(Path(args.file_path), markdown)
+            print(f"File: {path}\nReceipt: {receipt}")
+            print("Preview:")
+            print(smart_preview(markdown, args.preview if args.preview is not None else MAX_PREVIEW_CHARS))
+            return
         if args.output is not None:
             write_output(args.output, markdown)
         if args.preview is not None:
